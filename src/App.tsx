@@ -6,8 +6,8 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { CartProvider } from "@/contexts/CartContext";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import CartFAB from "@/components/CartFAB";
-import WhatsAppFAB from "@/components/WhatsAppFAB";
+import CartSheet from "@/components/CartSheet";
+import MobileOrderBar from "@/components/MobileOrderBar";
 import Index from "./pages/Index";
 import Catalog from "./pages/Catalog";
 import Location from "./pages/Location";
@@ -17,12 +17,12 @@ import NotFound from "./pages/NotFound";
 const queryClient = new QueryClient();
 
 const PublicLayout = ({ children }: { children: React.ReactNode }) => (
-  <div className="flex flex-col min-h-screen">
+  <div className="flex min-h-screen flex-col pb-[76px] md:pb-0">
     <Navbar />
-    <main className="flex-1">{children}</main>
+    <main className="min-w-0 flex-1">{children}</main>
     <Footer />
-    <CartFAB />
-    <WhatsAppFAB />
+    <CartSheet />
+    <MobileOrderBar />
   </div>
 );
 

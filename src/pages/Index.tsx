@@ -1,189 +1,317 @@
-import { useState, useEffect, useCallback } from "react";
-import { Link } from "react-router-dom";
-import { ArrowRight, Zap, Shield, Truck, MessageCircle, ShoppingCart, Send, Handshake, ChevronLeft, ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { FormEvent, useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useCart } from "@/contexts/CartContext";
+import { formatPrice, STOCK_LABEL, STORE_ADDRESS, STORE_HOURS, stockStatus, whatsappUrl, WHATSAPP_DISPLAY } from "@/lib/store";
+import WhatsAppIcon from "@/components/WhatsAppIcon";
 
-const slides = [
+interface PriceRow {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  specifications: string | null;
+  price: number;
+  unit: string | null;
+  stock: number;
+}
+
+const QUICK_SEARCHES = ["AWG 18", "condensador", "rodamiento", "barniz"];
+
+const lanes = [
   {
-    title: "Especialistas en Insumos Eléctricos",
-    desc: "Todo para el rebobinado y mantenimiento de motores.",
-    cta: "Ver Catálogo",
-    ctaLink: "/catalogo",
+    who: "Talleres de rebobinado",
+    title: "Alambre por kilo y todo para el bobinado",
+    desc: "Alambre esmaltado por calibre, aislantes, barnices y fundas. Arma tu lista y pide todo junto.",
+    cta: "Ir a alambres",
+    to: "/catalogo?categoria=Alambres",
   },
   {
-    title: "Calidad y Variedad Garantizada",
-    desc: "Alambres de cobre, condensadores y repuestos de alta durabilidad.",
-    cta: "Explorar Productos",
-    ctaLink: "/catalogo",
+    who: "Mantenimiento industrial",
+    title: "Repuestos para los equipos de tu planta",
+    desc: "Rodamientos, sellos y condensadores. Mándanos tu lista completa y te cotizamos todo en un solo mensaje.",
+    cta: "Enviar mi lista",
+    href: whatsappUrl("Hola Electroinsumos, quiero cotizar esta lista de repuestos:"),
   },
   {
-    title: "Pedidos Rápidos por WhatsApp",
-    desc: "Compra en línea y coordina la entrega en minutos.",
-    cta: "Contactar Ahora",
-    ctaLink: "https://wa.me/593994103005",
-    external: true,
+    who: "Reparación puntual",
+    title: "¿Se dañó tu bomba o ventilador?",
+    desc: "Dinos qué equipo es o mándanos una foto. Te ayudamos a encontrar el condensador o repuesto correcto.",
+    cta: "Consultar por WhatsApp",
+    href: whatsappUrl("Hola Electroinsumos, necesito un repuesto para mi equipo:"),
   },
-];
-
-const features = [
-  { icon: Zap, title: "Calidad Industrial", desc: "Productos certificados para uso profesional en rebobinado de motores." },
-  { icon: Shield, title: "Marcas Confiables", desc: "NTN, Permatex y más marcas reconocidas en el sector." },
-  { icon: Truck, title: "Stock Disponible", desc: "Inventario real, listo para entrega inmediata en Quito." },
-];
-
-const steps = [
-  { icon: ShoppingCart, title: "1. Elige tus productos", desc: "Navega el catálogo y agrega lo que necesitas a tu cotización." },
-  { icon: Send, title: "2. Envía por WhatsApp", desc: "Tu pedido se envía directamente a nuestro equipo por WhatsApp." },
-  { icon: Handshake, title: "3. Coordinamos el pago", desc: "Te confirmamos disponibilidad, precio final y forma de entrega." },
+  {
+    who: "Fuera de Quito",
+    title: "Pedidos desde provincia",
+    desc: "Haz tu cotización aquí o por WhatsApp. Coordinamos el pago y te enviamos el pedido.",
+    cta: "Armar mi cotización",
+    to: "/catalogo",
+  },
 ];
 
 const categories = [
-  "Condensadores", "Alambres", "Aislantes", "Rodamientos", "Sellos", "Ventiladores", "Químicos", "Repuestos"
+  { name: "Alambres", hint: "Esmaltado de cobre, por calibre AWG" },
+  { name: "Aislantes", hint: "Papel, fundas y cintas, por medida" },
+  { name: "Cables", hint: "De conexión, por medida" },
+  { name: "Condensadores", hint: "De marcha y de arranque" },
+  { name: "Rodamientos", hint: "NTN y otras marcas" },
+  { name: "Sellos", hint: "Mecánicos y retenes" },
+  { name: "Ventiladores", hint: "Aspas y tapas de motor" },
+  { name: "Químicos", hint: "Barnices, selladores Permatex" },
+  { name: "Repuestos", hint: "Otras piezas para motores" },
 ];
 
 const Index = () => {
-  const [current, setCurrent] = useState(0);
-
-  const next = useCallback(() => setCurrent((c) => (c + 1) % slides.length), []);
-  const prev = useCallback(() => setCurrent((c) => (c - 1 + slides.length) % slides.length), []);
+  const navigate = useNavigate();
+  const { addItem } = useCart();
+  const [query, setQuery] = useState("");
+  const [prices, setPrices] = useState<PriceRow[] | null>(null);
 
   useEffect(() => {
-    const timer = setInterval(next, 6000);
-    return () => clearInterval(timer);
-  }, [next]);
+    supabase
+      .from("products")
+      .select("id, code, name, category, specifications, price, unit, stock")
+      .gt("stock", 0)
+      .order("stock", { ascending: false })
+      .limit(6)
+      .then(({ data }) => setPrices((data as PriceRow[]) ?? []));
+  }, []);
 
-  const slide = slides[current];
+  const submitSearch = (e: FormEvent) => {
+    e.preventDefault();
+    const q = query.trim();
+    navigate(q ? `/catalogo?q=${encodeURIComponent(q)}` : "/catalogo");
+  };
+
+  const eyebrow = "font-tag text-sm font-semibold uppercase tracking-[0.06em] text-brand";
 
   return (
     <div>
-      {/* Hero Carousel */}
-      <section className="relative bg-secondary text-secondary-foreground overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-r from-secondary/95 via-secondary/80 to-secondary/60 z-10" />
-        <div className="container mx-auto px-4 py-20 md:py-28 relative z-20">
-          <div className="max-w-2xl min-h-[180px]">
-            <h1
-              key={`title-${current}`}
-              className="text-4xl md:text-5xl lg:text-6xl font-display font-bold leading-tight animate-fade-in"
-            >
-              {slide.title}
-            </h1>
-            <p
-              key={`desc-${current}`}
-              className="mt-4 text-lg opacity-80 max-w-lg animate-fade-in"
-            >
-              {slide.desc}
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              {slide.external ? (
-                <Button asChild size="lg" className="bg-accent hover:bg-accent/90 text-accent-foreground gap-2">
-                  <a href={slide.ctaLink} target="_blank" rel="noopener noreferrer">
-                    <MessageCircle size={18} />
-                    {slide.cta}
-                  </a>
-                </Button>
-              ) : (
-                <Button asChild size="lg" className="gap-2">
-                  <Link to={slide.ctaLink}>
-                    {slide.cta}
-                    <ArrowRight size={18} />
-                  </Link>
-                </Button>
-              )}
-            </div>
-          </div>
+      {/* Portada: búsqueda + asesoría */}
+      <section className="container mx-auto flex flex-col gap-10 px-4 py-10 md:py-14 lg:flex-row lg:items-stretch lg:gap-12">
+        <div className="flex min-w-0 flex-[7] flex-col">
+          <p className={`${eyebrow} mb-3`}>Insumos para rebobinaje de motores</p>
+          <h1 className="font-display text-[34px] font-black leading-[1.05] md:text-5xl lg:text-[58px] lg:leading-[1.02]">
+            Alambre esmaltado, condensadores y repuestos para el taller.
+          </h1>
+          <p className="mt-4 max-w-[600px] text-base leading-relaxed text-muted-foreground md:mt-5 md:text-lg">
+            Lo que se necesita para rebobinar y reparar motores eléctricos, en Quito y con envío a provincia. Si no
+            sabes qué calibre o repuesto lleva tu motor, te ayudamos a encontrarlo.
+          </p>
+          <form onSubmit={submitSearch} role="search" className="mt-6 flex max-w-[640px] overflow-hidden rounded-md border-2 border-secondary md:mt-8">
+            <label htmlFor="home-search" className="sr-only">Buscar producto</label>
+            <input
+              id="home-search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Busca por nombre, medida o código"
+              className="h-14 min-w-0 flex-1 px-4 text-base outline-none md:text-[17px]"
+            />
+            <button type="submit" className="h-14 bg-primary px-5 font-display text-base font-extrabold text-primary-foreground hover:bg-primary/90 md:px-7 md:text-[17px]">
+              Buscar
+            </button>
+          </form>
+          <p className="mt-3 text-sm text-muted-foreground md:text-[15px]">
+            Lo más buscado:{" "}
+            {QUICK_SEARCHES.map((q, i) => (
+              <span key={q}>
+                {i > 0 && " · "}
+                <Link to={`/catalogo?q=${encodeURIComponent(q)}`} className="text-primary underline-offset-2 hover:underline">
+                  {q}
+                </Link>
+              </span>
+            ))}
+          </p>
+        </div>
 
-          {/* Carousel Controls */}
-          <div className="flex items-center gap-3 mt-8">
-            <button onClick={prev} className="p-2 rounded-full bg-primary/20 hover:bg-primary/30 transition-colors" aria-label="Anterior">
-              <ChevronLeft size={20} />
-            </button>
-            <div className="flex gap-2">
-              {slides.map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => setCurrent(i)}
-                  className={`w-2.5 h-2.5 rounded-full transition-all ${i === current ? "bg-primary w-6" : "bg-secondary-foreground/30"}`}
-                  aria-label={`Slide ${i + 1}`}
-                />
-              ))}
-            </div>
-            <button onClick={next} className="p-2 rounded-full bg-primary/20 hover:bg-primary/30 transition-colors" aria-label="Siguiente">
-              <ChevronRight size={20} />
-            </button>
+        <aside className="flex min-w-0 flex-[5] flex-col">
+          <div className="flex flex-col gap-3 rounded-b-md border-t-[6px] border-brand bg-muted p-6 md:p-7">
+            <span className={eyebrow}>Asesoría técnica</span>
+            <h2 className="font-display text-2xl font-black leading-tight md:text-[28px]">¿No sabes qué pedir?</h2>
+            <p className="text-base leading-relaxed text-muted-foreground">
+              Mándanos una foto de la placa del motor o del repuesto dañado. Te decimos qué calibre, condensador o
+              rodamiento lleva.
+            </p>
+            <a
+              href={whatsappUrl("Hola Electroinsumos, les envío la foto de la placa / repuesto para que me ayuden:")}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-1 inline-flex h-[50px] items-center justify-center gap-2.5 self-stretch rounded-md bg-accent px-5 font-bold text-accent-foreground hover:bg-accent/90 sm:self-start"
+            >
+              <WhatsAppIcon size={20} />
+              Enviar foto al {WHATSAPP_DISPLAY}
+            </a>
+          </div>
+          <div className="mt-4 hidden flex-col gap-1 rounded-md border border-border p-5 text-[15px] leading-relaxed text-muted-foreground lg:flex">
+            <span className="font-display font-extrabold text-foreground">Visítanos en el local</span>
+            <span>{STORE_ADDRESS}</span>
+            <span>{STORE_HOURS}</span>
+            <Link to="/ubicacion" className="font-bold text-primary hover:underline">Ver mapa →</Link>
+          </div>
+        </aside>
+      </section>
+
+      {/* Recorridos por tipo de cliente */}
+      <section className="bg-secondary text-secondary-foreground">
+        <div className="container mx-auto px-4 py-10 md:py-12">
+          <h2 className="mb-4 font-display text-[26px] font-black md:mb-7 md:text-[32px]">¿Qué te trae hoy?</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4">
+            {lanes.map((l) => {
+              const cta = (
+                <span className="mt-1 inline-flex items-center gap-1 text-[15px] font-bold text-white">
+                  {l.cta} <ArrowRight size={16} aria-hidden="true" />
+                </span>
+              );
+              const body = (
+                <>
+                  <span className="font-tag text-xs uppercase tracking-[0.06em] text-[#F2B8A8] md:text-sm">{l.who}</span>
+                  <h3 className="font-display text-lg font-extrabold leading-tight md:text-[21px]">{l.title}</h3>
+                  <p className="text-sm leading-relaxed text-[#C9CFD8] md:text-[15px]">{l.desc}</p>
+                  {cta}
+                </>
+              );
+              const cls =
+                "flex flex-col gap-2 border-b border-white/15 py-4 hover:bg-white/5 md:py-5 md:pr-6 xl:border-b-0 xl:border-r xl:py-1 xl:pl-0 xl:pr-7 xl:mr-7 xl:last:mr-0 xl:last:border-r-0 xl:hover:bg-transparent";
+              return l.href ? (
+                <a key={l.who} href={l.href} target="_blank" rel="noopener noreferrer" className={cls}>
+                  {body}
+                </a>
+              ) : (
+                <Link key={l.who} to={l.to!} className={cls}>
+                  {body}
+                </Link>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* How it works */}
-      <section className="container mx-auto px-4 py-16">
-        <h2 className="text-2xl md:text-3xl font-display font-bold text-center mb-10">
-          Pasos para tu compra
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {steps.map((s) => (
-            <div key={s.title} className="flex flex-col items-center text-center animate-fade-in">
-              <div className="rounded-full bg-primary/10 p-4 mb-4">
-                <s.icon size={28} className="text-primary" />
-              </div>
-              <h3 className="font-display font-semibold text-lg">{s.title}</h3>
-              <p className="text-sm text-muted-foreground mt-2 max-w-xs">{s.desc}</p>
-            </div>
+      {/* Índice del catálogo */}
+      <section className="container mx-auto flex flex-col gap-6 px-4 pt-12 md:pt-16 lg:flex-row lg:gap-16">
+        <div className="lg:max-w-[320px] lg:flex-1">
+          <h2 className="font-display text-[26px] font-black leading-tight md:text-[34px]">El catálogo, por sección</h2>
+          <p className="mt-3 text-base leading-relaxed text-muted-foreground">
+            Alambres y aislantes se eligen por calibre o medida dentro de cada producto.
+          </p>
+          <Link to="/catalogo" className="mt-4 hidden font-bold text-primary hover:underline lg:inline-block">
+            Ver todo el catálogo →
+          </Link>
+        </div>
+        <div className="grid min-w-0 flex-[3] grid-cols-1 border-t-2 border-secondary sm:grid-cols-2 sm:gap-x-10 xl:grid-cols-3">
+          {categories.map((c) => (
+            <Link
+              key={c.name}
+              to={`/catalogo?categoria=${encodeURIComponent(c.name)}`}
+              className="group flex items-center justify-between gap-3 border-b border-border py-3.5 md:py-4"
+            >
+              <span className="flex flex-col">
+                <span className="font-display text-lg font-extrabold group-hover:text-primary md:text-[21px]">{c.name}</span>
+                <span className="text-[13px] text-muted-foreground md:text-sm">{c.hint}</span>
+              </span>
+              <ArrowRight size={20} className="text-primary transition-transform group-hover:translate-x-1" aria-hidden="true" />
+            </Link>
           ))}
         </div>
       </section>
 
-      {/* Features */}
-      <section className="bg-muted">
-        <div className="container mx-auto px-4 py-16">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {features.map((f) => (
-              <div key={f.title} className="flex gap-4 items-start animate-fade-in">
-                <div className="rounded-lg bg-primary/10 p-3">
-                  <f.icon size={24} className="text-primary" />
-                </div>
-                <div>
-                  <h3 className="font-display font-semibold text-lg">{f.title}</h3>
-                  <p className="text-sm text-muted-foreground mt-1">{f.desc}</p>
-                </div>
-              </div>
+      {/* Lista de precios */}
+      <section className="container mx-auto px-4 py-12 md:py-16">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+          <h2 className="font-display text-[26px] font-black md:text-[34px]">Precios de referencia</h2>
+          <span className="text-sm text-muted-foreground">El valor final te lo confirmamos al cotizar.</span>
+        </div>
+
+        {prices === null ? (
+          <div className="space-y-2" aria-busy="true">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="h-14 animate-pulse rounded-md bg-muted" />
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* Categories */}
-      <section className="container mx-auto px-4 py-16">
-        <h2 className="text-2xl md:text-3xl font-display font-bold text-center mb-8">
-          Nuestras Categorías
-        </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {categories.map((cat) => (
-            <Link
-              key={cat}
-              to={`/catalogo?categoria=${encodeURIComponent(cat)}`}
-              className="bg-card rounded-lg p-4 text-center font-medium text-sm hover:shadow-md hover:border-primary border border-border transition-all"
-            >
-              {cat}
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* CTA */}
-      <section className="bg-muted">
-        <div className="container mx-auto px-4 py-16 text-center">
-          <h2 className="text-2xl md:text-3xl font-display font-bold">
-            ¿Necesitas una cotización?
-          </h2>
-          <p className="text-muted-foreground mt-2 max-w-md mx-auto">
-            Agrega los productos que necesitas al carrito y envía tu pedido directamente por WhatsApp.
+        ) : prices.length === 0 ? (
+          <p className="rounded-md bg-muted p-6 text-center text-muted-foreground">
+            Consulta precios en el <Link to="/catalogo" className="font-bold text-primary">catálogo</Link>.
           </p>
-          <Button asChild size="lg" className="mt-6 bg-accent hover:bg-accent/90 text-accent-foreground gap-2">
-            <Link to="/catalogo">
-              Explorar Productos <ArrowRight size={18} />
-            </Link>
-          </Button>
-        </div>
+        ) : (
+          <>
+          {/* Móvil: lista apilada */}
+          <ul className="divide-y divide-border border-y-2 border-secondary md:hidden">
+            {prices.map((p) => {
+              const status = stockStatus(p.stock);
+              return (
+                <li key={p.id} className="flex items-center gap-3 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[15px] font-bold leading-snug">{p.name}</p>
+                    <p className="font-tag text-[13px] text-muted-foreground">
+                      {p.code} · {p.unit || "unidad"} ·{" "}
+                      <span className={status === "low" ? "text-brand" : "text-accent"}>{STOCK_LABEL[status]}</span>
+                    </p>
+                  </div>
+                  <span className="font-tag text-[17px] font-semibold">{formatPrice(p.price)}</span>
+                  <button
+                    onClick={() =>
+                      addItem({ id: p.id, code: p.code, name: p.name, specifications: p.specifications, price: p.price, unit: p.unit, stock: p.stock })
+                    }
+                    aria-label={`Agregar ${p.name}`}
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-md border border-primary text-xl font-bold text-primary"
+                  >
+                    +
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden w-full overflow-x-auto rounded-md border border-border md:block">
+            <table className="w-full min-w-[680px] border-separate border-spacing-0 text-[15px]">
+              <thead>
+                <tr className="bg-muted font-tag text-[13px] uppercase tracking-[0.06em] text-muted-foreground">
+                  <th scope="col" className="w-[14%] border-b border-border px-4 py-3 text-left font-medium">Código</th>
+                  <th scope="col" className="w-[40%] border-b border-border px-4 py-3 text-left font-medium">Producto</th>
+                  <th scope="col" className="w-[10%] border-b border-border px-4 py-3 text-left font-medium">Unidad</th>
+                  <th scope="col" className="w-[12%] border-b border-border px-4 py-3 text-right font-medium">Precio</th>
+                  <th scope="col" className="w-[10%] border-b border-border px-4 py-3 text-left font-medium">Stock</th>
+                  <th scope="col" className="w-[14%] border-b border-border px-4 py-3"><span className="sr-only">Agregar</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {prices.map((p, i) => {
+                  const status = stockStatus(p.stock);
+                  const last = i === prices.length - 1 ? "" : "border-b border-border/70";
+                  return (
+                    <tr key={p.id}>
+                      <td className={`${last} px-4 py-3 font-tag text-muted-foreground`}>{p.code}</td>
+                      <th scope="row" className={`${last} px-4 py-3 text-left font-bold`}>
+                        {p.name}
+                        {p.specifications && <span className="block text-xs font-normal text-muted-foreground">{p.specifications}</span>}
+                      </th>
+                      <td className={`${last} px-4 py-3`}>{p.unit || "unidad"}</td>
+                      <td className={`${last} px-4 py-3 text-right font-tag text-[17px] font-semibold`}>{formatPrice(p.price)}</td>
+                      <td className={`${last} px-4 py-3 font-semibold ${status === "low" ? "text-brand" : "text-accent"}`}>
+                        {STOCK_LABEL[status]}
+                      </td>
+                      <td className={`${last} px-4 py-2 text-right`}>
+                        <button
+                          onClick={() =>
+                            addItem({ id: p.id, code: p.code, name: p.name, specifications: p.specifications, price: p.price, unit: p.unit, stock: p.stock })
+                          }
+                          className="h-10 rounded-md border border-primary px-3.5 font-bold text-primary hover:bg-primary/5"
+                        >
+                          + Agregar
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          </>
+        )}
+
+        <p className="mt-5 text-[15px] leading-relaxed text-muted-foreground md:text-base">
+          <strong className="text-foreground">Cómo se pide:</strong> agregas lo que necesitas, dejas tu nombre y teléfono, y
+          te escribimos por WhatsApp con el precio final y la entrega. Sin crear cuenta ni pagar en línea.
+        </p>
       </section>
     </div>
   );
