@@ -1,48 +1,34 @@
 import { Link } from "react-router-dom";
-import { MapPin, Phone, Clock } from "lucide-react";
+import { STORE_ADDRESS, STORE_HOURS, WHATSAPP_DISPLAY, whatsappUrl } from "@/lib/store";
 
 const Footer = () => (
-  <footer className="bg-secondary text-secondary-foreground">
-    <div className="container mx-auto px-4 py-12 grid grid-cols-1 md:grid-cols-3 gap-8">
+  <footer className="border-t-2 border-secondary bg-muted">
+    <div className="container mx-auto grid grid-cols-1 gap-8 px-4 py-10 text-[15px] leading-relaxed text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
       <div>
-        <img src="/logo-electroinsumos.png" alt="Electroinsumos" className="h-10 object-contain mb-4 brightness-0 invert" />
-        <p className="text-sm opacity-80">
-          Insumos eléctricos e industriales para el rebobinado de motores en Quito, Ecuador.
-        </p>
+        <img src="/logo-electroinsumos.png" alt="Electroinsumos" className="mb-2 h-16 object-contain" />
+        <p>Insumos eléctricos e industriales para el rebobinado de motores. Quito, Ecuador.</p>
       </div>
-
-      <div className="space-y-3">
-        <h4 className="font-display font-semibold text-lg">Contacto</h4>
-        <div className="flex items-start gap-2 text-sm opacity-80">
-          <MapPin size={16} className="mt-0.5 shrink-0" />
-          <span>Av. Galo Plaza Lasso y De Los Eucaliptos, Quito 170144</span>
-        </div>
-        <div className="flex items-center gap-2 text-sm opacity-80">
-          <Phone size={16} className="shrink-0" />
-          <span>+593 99 410 3005</span>
-        </div>
-        <div className="flex items-center gap-2 text-sm opacity-80">
-          <Clock size={16} className="shrink-0" />
-          <span>Lun - Vie: 8:00 - 17:00</span>
-        </div>
+      <div>
+        <h4 className="font-display font-extrabold text-foreground">Local</h4>
+        <p>{STORE_ADDRESS}</p>
+        <Link to="/ubicacion" className="font-semibold text-primary hover:underline">Ver mapa</Link>
       </div>
-
-      <div className="space-y-3">
-        <h4 className="font-display font-semibold text-lg">Navegación</h4>
-        <div className="flex flex-col gap-1 text-sm opacity-80">
-          <Link to="/" className="hover:opacity-100 transition-opacity">Inicio</Link>
-          <Link to="/catalogo" className="hover:opacity-100 transition-opacity">Catálogo</Link>
-          <Link to="/ubicacion" className="hover:opacity-100 transition-opacity">Ubicación</Link>
-        </div>
+      <div>
+        <h4 className="font-display font-extrabold text-foreground">Horario</h4>
+        <p>{STORE_HOURS}</p>
+      </div>
+      <div>
+        <h4 className="font-display font-extrabold text-foreground">Pedidos y consultas</h4>
+        <a href={whatsappUrl()} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">
+          WhatsApp {WHATSAPP_DISPLAY}
+        </a>
+        <p>Envíos a provincia</p>
       </div>
     </div>
-
-    <div className="border-t border-secondary-foreground/10">
-      <div className="container mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center text-xs opacity-60">
-        <span>© {new Date().getFullYear()} Electroinsumos. Todos los derechos reservados.</span>
-        <Link to="/admin" className="hover:opacity-100 transition-opacity mt-1 sm:mt-0">
-          Acceso Administrativo
-        </Link>
+    <div className="border-t border-border">
+      <div className="container mx-auto flex flex-col items-center justify-between gap-1 px-4 py-4 text-xs text-muted-foreground sm:flex-row">
+        <span>© {new Date().getFullYear()} Electroinsumos</span>
+        <Link to="/admin" className="hover:text-foreground">Acceso administrativo</Link>
       </div>
     </div>
   </footer>

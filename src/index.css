@@ -1,40 +1,45 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 30 20% 98%;
-    --foreground: 215 28% 17%;
+    --background: 0 0% 100%;
+    --foreground: 215 35% 13%;
 
     --card: 0 0% 100%;
-    --card-foreground: 215 28% 17%;
+    --card-foreground: 215 35% 13%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 215 28% 17%;
+    --popover-foreground: 215 35% 13%;
 
-    --primary: 21 90% 48%;
+    /* Azul del logo */
+    --primary: 213 59% 43%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 215 28% 17%;
+    /* Tinta (texto, barras oscuras) */
+    --secondary: 215 35% 13%;
     --secondary-foreground: 210 40% 98%;
 
-    --muted: 30 15% 94%;
-    --muted-foreground: 215 16% 47%;
+    --muted: 43 21% 94%;
+    --muted-foreground: 217 15% 34%;
 
-    --accent: 142 71% 45%;
+    /* Verde WhatsApp / pedidos */
+    --accent: 142 72% 29%;
     --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 84% 60%;
+    /* Granate del logo */
+    --brand: 6 75% 28%;
+    --brand-foreground: 0 0% 100%;
+
+    --destructive: 0 72% 45%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 30 15% 90%;
-    --input: 30 15% 88%;
-    --ring: 21 90% 48%;
+    --border: 40 18% 84%;
+    --input: 40 18% 80%;
+    --ring: 213 59% 43%;
 
-    --radius: 0.625rem;
+    --radius: 0.375rem;
 
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 240 5.3% 26.1%;
@@ -61,6 +66,8 @@
     --muted-foreground: 215 20% 65%;
     --accent: 142 71% 45%;
     --accent-foreground: 0 0% 100%;
+    --brand: 6 60% 45%;
+    --brand-foreground: 0 0% 100%;
     --destructive: 0 63% 31%;
     --destructive-foreground: 210 40% 98%;
     --border: 217 33% 17%;
@@ -86,7 +93,7 @@
     -webkit-tap-highlight-color: transparent;
   }
   h1, h2, h3, h4 {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: 'Nunito', sans-serif;
   }
 }
 
