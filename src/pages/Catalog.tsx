@@ -2,23 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Search, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import ProductCard, { type Product } from "@/components/ProductCard";
+import ProductGroup, { type Product } from "@/components/ProductGroup";
 import WhatsAppIcon from "@/components/WhatsAppIcon";
 import { normalize, whatsappUrl } from "@/lib/store";
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-} from "@/components/ui/pagination";
 
 const VARIANT_CATEGORIES = ["Alambres", "Aislantes", "Cables"];
-const PRODUCTS_PER_PAGE = 12;
 
-type DisplayItem = { key: string; category: string; products: Product[] };
+type DisplayItem = { key: string; title: string; category: string; products: Product[] };
 
 const getBaseName = (name: string): string =>
   name
@@ -27,10 +17,18 @@ const getBaseName = (name: string): string =>
     .replace(/\s*\d+(\.\d+)?\s*(mm|cm|m|pulg|")\s*/gi, " ")
     .trim();
 
-const getVariantLabel = (category: string): string => {
-  if (category === "Alambres") return "Calibre (AWG)";
-  if (category === "Aislantes" || category === "Cables") return "Medida";
-  return "Variante";
+/** Ordena medidas como "243-292MFD 125V" de menor a mayor (capacidad, luego voltaje). */
+const sizeKey = (p: Product): number[] => {
+  const text = p.specifications || p.name;
+  const nums = (text.match(/\d+(?:[.,]\d+)?/g) ?? []).map((n) => parseFloat(n.replace(",", ".")));
+  const volts = text.match(/(\d+)\s*V\b/i);
+  return [nums[0] ?? Infinity, volts ? parseFloat(volts[1]) : 0];
+};
+
+const bySize = (a: Product, b: Product) => {
+  const [a1, a2] = sizeKey(a);
+  const [b1, b2] = sizeKey(b);
+  return a1 - b1 || a2 - b2 || (a.specifications ?? "").localeCompare(b.specifications ?? "", "es");
 };
 
 const Catalog = () => {
@@ -40,7 +38,6 @@ const Catalog = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const activeCategory = searchParams.get("categoria") || "Todos";
-  const currentPage = parseInt(searchParams.get("pagina") || "1", 10) || 1;
   const urlQuery = searchParams.get("q") || "";
   const [search, setSearch] = useState(urlQuery);
 
@@ -99,50 +96,25 @@ const Catalog = () => {
     });
   }, [products, activeCategory, urlQuery]);
 
-  const displayItems = useMemo<DisplayItem[]>(() => {
-    const groups = new Map<string, DisplayItem>();
-    const items: DisplayItem[] = [];
+  const groups = useMemo<DisplayItem[]>(() => {
+    const map = new Map<string, DisplayItem>();
     for (const p of filtered) {
-      if (!VARIANT_CATEGORIES.includes(p.category)) {
-        items.push({ key: p.id, category: p.category, products: [p] });
-        continue;
-      }
-      const key = `${p.category}::${getBaseName(p.name)}`;
-      let group = groups.get(key);
+      const base = VARIANT_CATEGORIES.includes(p.category) ? getBaseName(p.name) : p.name.trim();
+      const key = `${p.category}::${base.toLowerCase()}`;
+      let group = map.get(key);
       if (!group) {
-        group = { key, category: p.category, products: [] };
-        groups.set(key, group);
-        items.push(group);
+        group = { key, title: base, category: p.category, products: [] };
+        map.set(key, group);
       }
       group.products.push(p);
     }
-    return items;
+    const list = Array.from(map.values());
+    for (const g of list) g.products.sort(bySize);
+    // Primero las familias con más medidas, luego alfabético.
+    return list.sort((a, b) => b.products.length - a.products.length || a.title.localeCompare(b.title, "es"));
   }, [filtered]);
 
-  const totalPages = Math.max(1, Math.ceil(displayItems.length / PRODUCTS_PER_PAGE));
-  const safePage = Math.min(currentPage, totalPages);
-  const paginatedItems = displayItems.slice((safePage - 1) * PRODUCTS_PER_PAGE, safePage * PRODUCTS_PER_PAGE);
-
   const setCategory = (cat: string) => updateParams({ categoria: cat === "Todos" ? null : cat, pagina: null });
-
-  const setPage = (page: number) => {
-    updateParams({ pagina: page <= 1 ? null : String(page) });
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const getPageNumbers = () => {
-    const pages: (number | "ellipsis")[] = [];
-    if (totalPages <= 5) {
-      for (let i = 1; i <= totalPages; i++) pages.push(i);
-    } else {
-      pages.push(1);
-      if (safePage > 3) pages.push("ellipsis");
-      for (let i = Math.max(2, safePage - 1); i <= Math.min(totalPages - 1, safePage + 1); i++) pages.push(i);
-      if (safePage < totalPages - 2) pages.push("ellipsis");
-      pages.push(totalPages);
-    }
-    return pages;
-  };
 
   const title = urlQuery ? `Resultados para “${urlQuery}”` : activeCategory === "Todos" ? "Catálogo" : activeCategory;
 
@@ -216,21 +188,19 @@ const Catalog = () => {
             <h1 className="font-display text-2xl font-black md:text-[32px]">{title}</h1>
             {!loading && !failed && (
               <span className="text-sm text-muted-foreground">
-                {displayItems.length} {displayItems.length === 1 ? "producto" : "productos"}
+                {filtered.length} {filtered.length === 1 ? "producto" : "productos"}
               </span>
             )}
           </div>
 
           {loading ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label="Cargando productos">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="overflow-hidden rounded-md border border-border">
-                  <div className="aspect-[4/3] animate-pulse bg-muted" />
-                  <div className="space-y-2 p-4">
-                    <div className="h-3 w-1/3 animate-pulse rounded bg-muted" />
-                    <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
-                    <div className="h-11 animate-pulse rounded bg-muted" />
-                  </div>
+            <div className="space-y-4" aria-busy="true" aria-label="Cargando productos">
+              {Array.from({ length: 2 }).map((_, i) => (
+                <div key={i} className="overflow-hidden rounded-md border border-border p-4">
+                  <div className="mb-4 h-6 w-1/3 animate-pulse rounded bg-muted" />
+                  {Array.from({ length: 4 }).map((__, j) => (
+                    <div key={j} className="mb-2 h-12 animate-pulse rounded bg-muted" />
+                  ))}
                 </div>
               ))}
             </div>
@@ -242,7 +212,7 @@ const Catalog = () => {
                 Reintentar
               </button>
             </div>
-          ) : displayItems.length === 0 ? (
+          ) : groups.length === 0 ? (
             <div className="rounded-md bg-muted p-8 text-center">
               <p className="font-display text-xl font-extrabold">No encontramos {urlQuery ? `“${urlQuery}”` : "productos aquí"}.</p>
               <p className="mx-auto mt-2 max-w-md text-muted-foreground">
@@ -259,50 +229,18 @@ const Catalog = () => {
               </a>
             </div>
           ) : (
-            <>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {paginatedItems.map((item) => (
-                  <ProductCard
-                    key={item.key}
-                    variants={item.products}
-                    title={item.products.length > 1 ? getBaseName(item.products[0].name) : undefined}
-                    variantLabel={getVariantLabel(item.category)}
-                  />
-                ))}
-              </div>
-
-              {totalPages > 1 && (
-                <Pagination className="mt-8">
-                  <PaginationContent>
-                    <PaginationItem>
-                      <PaginationPrevious
-                        onClick={() => safePage > 1 && setPage(safePage - 1)}
-                        className={safePage <= 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
-                      />
-                    </PaginationItem>
-                    {getPageNumbers().map((p, i) =>
-                      p === "ellipsis" ? (
-                        <PaginationItem key={`e-${i}`}>
-                          <PaginationEllipsis />
-                        </PaginationItem>
-                      ) : (
-                        <PaginationItem key={p}>
-                          <PaginationLink isActive={p === safePage} onClick={() => setPage(p)} className="cursor-pointer">
-                            {p}
-                          </PaginationLink>
-                        </PaginationItem>
-                      )
-                    )}
-                    <PaginationItem>
-                      <PaginationNext
-                        onClick={() => safePage < totalPages && setPage(safePage + 1)}
-                        className={safePage >= totalPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
-                      />
-                    </PaginationItem>
-                  </PaginationContent>
-                </Pagination>
-              )}
-            </>
+            <div className="space-y-5">
+              {groups.map((g) => (
+                <ProductGroup key={g.key} title={g.title} category={g.category} products={g.products} expanded={!!urlQuery} />
+              ))}
+              <p className="rounded-md bg-muted p-4 text-sm text-muted-foreground">
+                ¿Buscas otra medida o un repuesto que no está aquí?{" "}
+                <a href={whatsappUrl("Hola Electroinsumos, busco:")} target="_blank" rel="noopener noreferrer" className="font-bold text-primary hover:underline">
+                  Pregúntanos por WhatsApp
+                </a>
+                .
+              </p>
+            </div>
           )}
         </main>
       </div>

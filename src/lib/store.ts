@@ -30,3 +30,7 @@ export const STOCK_LABEL: Record<StockStatus, string> = {
   low: "Quedan pocos",
   ok: "Disponible",
 };
+
+/** "CAPACITOR TRABAJO" → "Capacitor trabajo" (respeta textos ya escritos con mayúsculas y minúsculas). */
+export const displayName = (name: string) =>
+  name === name.toUpperCase() ? name.charAt(0) + name.slice(1).toLowerCase() : name;

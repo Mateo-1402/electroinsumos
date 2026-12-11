@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCart } from "@/contexts/CartContext";
-import { formatPrice, STOCK_LABEL, STORE_ADDRESS, STORE_HOURS, stockStatus, whatsappUrl, WHATSAPP_DISPLAY } from "@/lib/store";
+import { displayName, formatPrice, STOCK_LABEL, STORE_ADDRESS, STORE_HOURS, stockStatus, whatsappUrl, WHATSAPP_DISPLAY } from "@/lib/store";
 import WhatsAppIcon from "@/components/WhatsAppIcon";
 
 interface PriceRow {
@@ -17,15 +17,14 @@ interface PriceRow {
   stock: number;
 }
 
-const QUICK_SEARCHES = ["AWG 18", "condensador", "rodamiento", "barniz"];
 
 const lanes = [
   {
     who: "Talleres de rebobinado",
     title: "Alambre por kilo y todo para el bobinado",
     desc: "Alambre esmaltado por calibre, aislantes, barnices y fundas. Arma tu lista y pide todo junto.",
-    cta: "Ir a alambres",
-    to: "/catalogo?categoria=Alambres",
+    cta: "Cotizar por WhatsApp",
+    href: whatsappUrl("Hola Electroinsumos, soy de un taller de rebobinado y quiero cotizar:"),
   },
   {
     who: "Mantenimiento industrial",
@@ -50,23 +49,29 @@ const lanes = [
   },
 ];
 
-const categories = [
-  { name: "Alambres", hint: "Esmaltado de cobre, por calibre AWG" },
-  { name: "Aislantes", hint: "Papel, fundas y cintas, por medida" },
-  { name: "Cables", hint: "De conexión, por medida" },
-  { name: "Condensadores", hint: "De marcha y de arranque" },
-  { name: "Rodamientos", hint: "NTN y otras marcas" },
-  { name: "Sellos", hint: "Mecánicos y retenes" },
-  { name: "Ventiladores", hint: "Aspas y tapas de motor" },
-  { name: "Químicos", hint: "Barnices, selladores Permatex" },
-  { name: "Repuestos", hint: "Otras piezas para motores" },
-];
+const CATEGORY_HINTS: Record<string, string> = {
+  Alambres: "Esmaltado de cobre, por calibre AWG",
+  Aislantes: "Papel, fundas y cintas, por medida",
+  Cables: "De conexión, por medida",
+  Condensadores: "De trabajo y de arranque",
+  Rodamientos: "NTN y otras marcas",
+  Sellos: "Mecánicos y retenes",
+  Ventiladores: "Aspas y tapas de motor",
+  Químicos: "Aceites, barnices y selladores",
+  Repuestos: "Otras piezas para motores",
+};
+
+interface CatalogSummary {
+  categories: { name: string; count: number }[];
+  families: { name: string; count: number }[];
+}
 
 const Index = () => {
   const navigate = useNavigate();
   const { addItem } = useCart();
   const [query, setQuery] = useState("");
   const [prices, setPrices] = useState<PriceRow[] | null>(null);
+  const [summary, setSummary] = useState<CatalogSummary | null>(null);
 
   useEffect(() => {
     supabase
@@ -76,6 +81,23 @@ const Index = () => {
       .order("stock", { ascending: false })
       .limit(6)
       .then(({ data }) => setPrices((data as PriceRow[]) ?? []));
+
+    // Secciones y búsquedas rápidas salen de lo que realmente hay en la web.
+    supabase
+      .from("products")
+      .select("category, name")
+      .then(({ data }) => {
+        const rows = (data as { category: string; name: string }[]) ?? [];
+        const count = (keys: string[]) => {
+          const m = new Map<string, number>();
+          for (const k of keys) m.set(k, (m.get(k) ?? 0) + 1);
+          return Array.from(m, ([name, n]) => ({ name, count: n })).sort((a, b) => b.count - a.count);
+        };
+        setSummary({
+          categories: count(rows.map((r) => r.category)),
+          families: count(rows.map((r) => r.name.trim())),
+        });
+      });
   }, []);
 
   const submitSearch = (e: FormEvent) => {
@@ -112,17 +134,19 @@ const Index = () => {
               Buscar
             </button>
           </form>
-          <p className="mt-3 text-sm text-muted-foreground md:text-[15px]">
-            Lo más buscado:{" "}
-            {QUICK_SEARCHES.map((q, i) => (
-              <span key={q}>
-                {i > 0 && " · "}
-                <Link to={`/catalogo?q=${encodeURIComponent(q)}`} className="text-primary underline-offset-2 hover:underline">
-                  {q}
-                </Link>
-              </span>
-            ))}
-          </p>
+          {summary && summary.families.length > 0 && (
+            <p className="mt-3 text-sm text-muted-foreground md:text-[15px]">
+              Lo más buscado:{" "}
+              {summary.families.slice(0, 4).map((f, i) => (
+                <span key={f.name}>
+                  {i > 0 && " · "}
+                  <Link to={`/catalogo?q=${encodeURIComponent(f.name.toLowerCase())}`} className="text-primary underline-offset-2 hover:underline">
+                    {displayName(f.name).toLowerCase()}
+                  </Link>
+                </span>
+              ))}
+            </p>
+          )}
         </div>
 
         <aside className="flex min-w-0 flex-[5] flex-col">
@@ -192,14 +216,14 @@ const Index = () => {
         <div className="lg:max-w-[320px] lg:flex-1">
           <h2 className="font-display text-[26px] font-black leading-tight md:text-[34px]">El catálogo, por sección</h2>
           <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-            Alambres y aislantes se eligen por calibre o medida dentro de cada producto.
+            Cada producto muestra todas sus medidas con precio y stock. ¿No ves lo que buscas? Pregúntanos: tenemos más en el local.
           </p>
           <Link to="/catalogo" className="mt-4 hidden font-bold text-primary hover:underline lg:inline-block">
             Ver todo el catálogo →
           </Link>
         </div>
-        <div className="grid min-w-0 flex-[3] grid-cols-1 border-t-2 border-secondary sm:grid-cols-2 sm:gap-x-10 xl:grid-cols-3">
-          {categories.map((c) => (
+        <div className="grid min-w-0 flex-[3] content-start grid-cols-1 border-t-2 border-secondary sm:grid-cols-2 sm:gap-x-10 xl:grid-cols-3">
+          {(summary?.categories ?? []).map((c) => (
             <Link
               key={c.name}
               to={`/catalogo?categoria=${encodeURIComponent(c.name)}`}
@@ -207,7 +231,10 @@ const Index = () => {
             >
               <span className="flex flex-col">
                 <span className="font-display text-lg font-extrabold group-hover:text-primary md:text-[21px]">{c.name}</span>
-                <span className="text-[13px] text-muted-foreground md:text-sm">{c.hint}</span>
+                <span className="text-[13px] text-muted-foreground md:text-sm">
+                  {CATEGORY_HINTS[c.name] ? `${CATEGORY_HINTS[c.name]} · ` : ""}
+                  {c.count} {c.count === 1 ? "producto" : "productos"}
+                </span>
               </span>
               <ArrowRight size={20} className="text-primary transition-transform group-hover:translate-x-1" aria-hidden="true" />
             </Link>
@@ -241,7 +268,9 @@ const Index = () => {
               return (
                 <li key={p.id} className="flex items-center gap-3 py-3">
                   <div className="min-w-0 flex-1">
-                    <p className="text-[15px] font-bold leading-snug">{p.name}</p>
+                    <p className="text-[15px] font-bold leading-snug">
+                      {displayName(p.name)} {p.specifications && <span className="font-tag font-semibold">{p.specifications}</span>}
+                    </p>
                     <p className="font-tag text-[13px] text-muted-foreground">
                       {p.code} · {p.unit || "unidad"} ·{" "}
                       <span className={status === "low" ? "text-brand" : "text-accent"}>{STOCK_LABEL[status]}</span>
@@ -250,7 +279,7 @@ const Index = () => {
                   <span className="font-tag text-[17px] font-semibold">{formatPrice(p.price)}</span>
                   <button
                     onClick={() =>
-                      addItem({ id: p.id, code: p.code, name: p.name, specifications: p.specifications, price: p.price, unit: p.unit, stock: p.stock })
+                      addItem({ id: p.id, code: p.code, name: [displayName(p.name), p.specifications].filter(Boolean).join(" "), specifications: null, price: p.price, unit: p.unit, stock: p.stock })
                     }
                     aria-label={`Agregar ${p.name}`}
                     className="grid h-11 w-11 shrink-0 place-items-center rounded-md border border-primary text-xl font-bold text-primary"
@@ -281,8 +310,8 @@ const Index = () => {
                     <tr key={p.id}>
                       <td className={`${last} px-4 py-3 font-tag text-muted-foreground`}>{p.code}</td>
                       <th scope="row" className={`${last} px-4 py-3 text-left font-bold`}>
-                        {p.name}
-                        {p.specifications && <span className="block text-xs font-normal text-muted-foreground">{p.specifications}</span>}
+                        {displayName(p.name)}
+                        {p.specifications && <span className="block font-tag text-sm font-medium text-muted-foreground">{p.specifications}</span>}
                       </th>
                       <td className={`${last} px-4 py-3`}>{p.unit || "unidad"}</td>
                       <td className={`${last} px-4 py-3 text-right font-tag text-[17px] font-semibold`}>{formatPrice(p.price)}</td>
@@ -292,7 +321,7 @@ const Index = () => {
                       <td className={`${last} px-4 py-2 text-right`}>
                         <button
                           onClick={() =>
-                            addItem({ id: p.id, code: p.code, name: p.name, specifications: p.specifications, price: p.price, unit: p.unit, stock: p.stock })
+                            addItem({ id: p.id, code: p.code, name: [displayName(p.name), p.specifications].filter(Boolean).join(" "), specifications: null, price: p.price, unit: p.unit, stock: p.stock })
                           }
                           className="h-10 rounded-md border border-primary px-3.5 font-bold text-primary hover:bg-primary/5"
                         >
